@@ -4,7 +4,7 @@
 
 Free, open-source metadata auditing and management tools for independent video creators.
 
-**Status: early prototype.** Analytics and direct YouTube integration are planned, not implemented.
+**Status: early prototype.** Public YouTube metadata import is implemented but not live-tested. Owner analytics and write access are planned, not implemented.
 
 ## Features
 - Audit missing and duplicate titles, missing descriptions and character limits.
@@ -28,8 +28,11 @@ For the desktop interface, run `python desktop.py` with Tkinter installed. See [
 
 CSV columns: title, description, optional tags, and video_id (required and unique for snapshots).
 
+## YouTube import
+See [YouTube setup](YOUTUBE.md) for optional public metadata import using an API key.
+
 ## Privacy
-All tools operate locally. No YouTube changes or network link checks are performed. Do not commit private exports, snapshots, or credentials.
+Auditing and snapshots operate locally. The optional importer contacts Google's YouTube API. No YouTube changes or network link checks are performed. Do not commit private exports, snapshots, or credentials.
 
 ## Contributing
 See [CONTRIBUTING.md](CONTRIBUTING.md). Report reproducible issues using synthetic data.
