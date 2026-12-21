@@ -1,0 +1,39 @@
+const $ = id => document.getElementById(id);
+let report = null;
+export function parseCSV(text) {
+  const rows=[]; let row=[], cell="", quoted=false, closed=false;
+  text=text.replace(/^\uFEFF/,"");
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(quoted){if(c==='"'){if(text[i+1]==='"'){cell+='"';i++;}else{quoted=false;closed=true;}}else cell+=c;continue;}
+    if(c===','||c==='\n'||c==='\r'){row.push(cell);cell="";closed=false;if(c!==','){if(c==='\r'&&text[i+1]==='\n')i++;rows.push(row);row=[];}continue;}
+    if(closed)throw Error("Unexpected text after quoted field");
+    if(c==='"'){if(cell)throw Error("Invalid quote");quoted=true;}else cell+=c;
+  }
+  if(quoted)throw Error("Unclosed quoted field");
+  if(cell||row.length||closed){row.push(cell);rows.push(row);}
+  const headers=(rows.shift()||[]).map(x=>x.trim().toLowerCase());
+  if(!headers.length||new Set(headers).size!==headers.length)throw Error("Invalid CSV headers");
+  return {headers,rows:rows.filter(r=>r.some(x=>x!=="")).map(r=>{if(r.length!==headers.length)throw Error("Inconsistent CSV columns");return Object.fromEntries(headers.map((h,i)=>[h,r[i]]));})};
+}
+function num(x){if(x==null||!x.trim())return null;const n=Number(x.replaceAll(",","").replace(/%$/,""));if(!Number.isFinite(n)||n<0)throw Error("Invalid metric");return n;}
+export function analyze(data,mode,target,min){
+  const {headers,rows}=data;
+  if(mode==="metadata"){
+    if(!headers.includes("title")||!headers.includes("description"))throw Error("Title and description columns required");
+    const counts=new Map();for(const r of rows){const t=r.title.trim().toLowerCase();if(t)counts.set(t,(counts.get(t)||0)+1);}
+    return {videos:rows.length,findings:rows.map((r,i)=>{const issues=[];if(!r.title.trim())issues.push("Missing title");if(counts.get(r.title.trim().toLowerCase())>1)issues.push("Duplicate title");if([...r.title].length>100)issues.push("Title exceeds 100 characters");if(!r.description.trim())issues.push("Missing description");if([...r.description].length>5000)issues.push("Description exceeds 5000 characters");return {row:i+2,title:r.title,issues};}).filter(r=>r.issues.length)};
+  }
+  if(!Number.isFinite(target)||target<=0||target>100||!Number.isInteger(min)||min<1)throw Error("Invalid thresholds");
+  const id=["video_id","video id","content"].find(h=>headers.includes(h));
+  const ctr=["ctr_percent","impressions click-through rate (%)","impressions click-through rate"].find(h=>headers.includes(h));
+  if(!id||!ctr||!headers.includes("impressions"))throw Error("Video ID, impressions and CTR columns required");
+  const seen=new Set(), findings=[];let impressions=0,views=0,viewCount=0,weighted=0,covered=0;
+  for(const r of rows){const key=r[id].trim();if(key.toLowerCase()==="total")continue;if(!key||seen.has(key))throw Error("Unique video IDs required");seen.add(key);const imp=num(r.impressions),rate=num(r[ctr]),v=num(r.views);if(rate!==null&&rate>100)throw Error("CTR exceeds 100%");if(v!==null){views+=v;viewCount++;}if(imp!==null)impressions+=imp;if(imp&&rate!==null){weighted+=imp*rate;covered+=imp;}if(imp!==null&&rate!==null&&imp>=min&&rate<target)findings.push({video_id:key,title:r.title||r["video title"]||key,impressions:imp,ctr_percent:rate,hypothetical_clicks:Math.round(imp*(target-rate)/100)});}
+  findings.sort((a,b)=>b.hypothetical_clicks-a.hypothetical_clicks);
+  return {videos:seen.size,views:viewCount?views:null,views_coverage:viewCount,impressions,weighted_ctr_percent:covered?weighted/covered:null,ctr_covered_impressions:covered,target_ctr:target,minimum_impressions:min,findings};
+}
+if(typeof document!=="undefined"){
+$("run").onclick=async()=>{report=null;$("export").disabled=true;$("results").replaceChildren();try{const file=$("file").files[0];if(!file)throw Error("Choose a CSV file");if(file.size>10000000)throw Error("File exceeds 10 MB");report=analyze(parseCSV(await file.text()),$("mode").value,Number($("target").value),Number($("minimum").value));const summary=document.createElement("p");summary.textContent=Object.entries(report).filter(([k])=>k!=="findings").map(([k,v])=>k.replaceAll("_"," ")+": "+(v??"Unknown")).join(" · ");$("results").append(summary);for(const item of report.findings){const el=document.createElement("div");el.className="result";el.textContent=item.title+" — "+(item.issues?item.issues.join(", "):item.hypothetical_clicks+" hypothetical additional clicks");$("results").append(el);}$("status").textContent="Analysis complete. Estimates are not growth forecasts.";$("export").disabled=false;}catch(e){$("status").textContent=e.message;}};
+$("export").onclick=()=>{if(!report)return;const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="creatorops-report.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+}
