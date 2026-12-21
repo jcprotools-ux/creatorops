@@ -3,6 +3,9 @@ on:
   push:
     paths: ['web/**', '.github/workflows/web.yml']
   workflow_dispatch:
+concurrency:
+  group: creatorops-pages
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
