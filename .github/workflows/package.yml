@@ -1,0 +1,29 @@
+name: Beta source package
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/package.yml'
+      - 'VERSION'
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m unittest discover -v
+      - name: Build source archive
+        run: |
+          version=$(cat VERSION)
+          mkdir -p dist
+          git archive --format=zip --prefix=creatorops/ HEAD > "dist/creatorops-${version}.zip"
+          cd dist
+          sha256sum *.zip > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: creatorops-beta-source
+          path: dist/
