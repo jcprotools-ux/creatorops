@@ -1,0 +1,61 @@
+"""Local CreatorOps desktop interface (Tkinter)."""
+import csv
+import json
+import tkinter as tk
+from tkinter import ttk, filedialog, messagebox
+from creatorops import audit
+
+def main():
+    root = tk.Tk()
+    root.title("CreatorOps — Metadata Audit")
+    root.geometry("900x550")
+    report = None
+    status = tk.StringVar(value="Choose a metadata CSV to begin.")
+    ttk.Label(root, text="CreatorOps", font=("TkDefaultFont", 22)).pack(pady=12)
+    toolbar = ttk.Frame(root)
+    toolbar.pack(fill="x", padx=16)
+    columns = ("row", "video_id", "issues", "links")
+    table = ttk.Treeview(root, columns=columns, show="headings")
+    for col, width in zip(columns, (60, 130, 320, 300)):
+        table.heading(col, text=col.replace("_", " ").title())
+        table.column(col, width=width)
+    def load():
+        nonlocal report
+        path = filedialog.askopenfilename(filetypes=[("CSV files", "*.csv")])
+        if not path:
+            return
+        try:
+            with open(path, encoding="utf-8-sig", newline="") as f:
+                reader = csv.DictReader(f)
+                if not {"title", "description"}.issubset(reader.fieldnames or []):
+                    raise ValueError("CSV requires title and description columns.")
+                new_report = audit(list(reader))
+        except (OSError, UnicodeError, ValueError, csv.Error) as exc:
+            messagebox.showerror("Import failed", str(exc))
+            return
+        report = new_report
+        table.delete(*table.get_children())
+        for item in report["findings"]:
+            table.insert("", "end", values=(item["row"], item["video_id"], ", ".join(item["issues"]), ", ".join(item["links"])))
+        status.set(f'{report["videos"]} videos scanned; {sum(bool(i["issues"]) for i in report["findings"])} rows with issues.')
+        export_button.config(state="normal")
+    def export():
+        if report is None:
+            return
+        path = filedialog.asksaveasfilename(defaultextension=".json", filetypes=[("JSON report", "*.json")])
+        if path:
+            try:
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump(report, f, indent=2, ensure_ascii=False)
+                status.set("Report saved.")
+            except OSError as exc:
+                messagebox.showerror("Export failed", str(exc))
+    ttk.Button(toolbar, text="Import CSV", command=load).pack(side="left", padx=4)
+    export_button = ttk.Button(toolbar, text="Export report", command=export, state="disabled")
+    export_button.pack(side="left", padx=4)
+    table.pack(fill="both", expand=True, padx=16, pady=12)
+    ttk.Label(root, textvariable=status).pack(pady=8)
+    root.mainloop()
+
+if __name__ == "__main__":
+    main()
