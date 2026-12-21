@@ -8,6 +8,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog
 from youtube_import import import_channel, FIELDS
 from creatorops import audit
+from analytics_ui import open_dashboard
 
 def main():
     root = tk.Tk()
@@ -99,6 +100,7 @@ def main():
     youtube_button.pack(side="left", padx=4)
     export_button = ttk.Button(toolbar, text="Export report", command=export, state="disabled")
     export_button.pack(side="left", padx=4)
+    ttk.Button(toolbar, text="Analytics", command=lambda: open_dashboard(root)).pack(side="left", padx=4)
     table.pack(fill="both", expand=True, padx=16, pady=12)
     ttk.Label(root, textvariable=status).pack(pady=8)
     root.mainloop()
