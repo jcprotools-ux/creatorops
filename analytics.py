@@ -38,13 +38,38 @@ def summarize(rows):
             "metric_coverage": {f: sum(v[f] is not None for v in videos) for f in ("views", "impressions", "ctr_percent", "watch_hours")},
             "top_by_views": sorted((v for v in videos if v["views"] is not None), key=lambda v: -v["views"])[:10]}
 
+def summarize_studio(reader):
+    """Keep exported totals separate from calculated per-video metrics."""
+    from studio_csv import normalize
+    rows = list(normalize(reader, include_totals=True))
+    reported = [r for r in rows if r["video_id"] == "Total"]
+    if len(reported) > 1:
+        raise ValueError("Multiple totals rows; use one reporting period.")
+    report = summarize(r for r in rows if r["video_id"] != "Total")
+    fields = ("views", "impressions", "watch_hours", "ctr_percent")
+    official = {f: number(reported[0].get(f)) for f in fields} if reported else None
+    report["reported_totals"] = official
+    report["differences"] = {}
+    report["warnings"] = []
+    if official is not None:
+        if official["ctr_percent"] is not None and official["ctr_percent"] > 100:
+            raise ValueError("Reported CTR cannot exceed 100 percent.")
+        for field in fields:
+            calculated = report["weighted_ctr_percent"] if field == "ctr_percent" else report["totals"][field]
+            if official[field] is not None and calculated is not None:
+                delta = official[field] - calculated
+                report["differences"][field] = delta
+                if abs(delta) > (0.01 if field in ("ctr_percent", "watch_hours") else 0):
+                    report["warnings"].append(f"{field}: reported and calculated totals differ; coverage or rounding may explain this.")
+    return report
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("csv_file")
     args = parser.parse_args()
     try:
         with open(args.csv_file, encoding="utf-8-sig", newline="") as f:
-            print(json.dumps(summarize(csv.DictReader(f)), indent=2))
+            print(json.dumps(summarize_studio(csv.DictReader(f)), indent=2))
     except (ValueError, OSError) as exc:
         parser.exit(1, f"Analytics import failed: {exc}\n")
 
