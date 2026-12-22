@@ -8,7 +8,7 @@ ALIASES = {
     "watch_hours": ("watch_hours", "watch time (hours)"),
 }
 
-def normalize(reader):
+def normalize(reader, include_totals=False):
     headers = {h.strip().casefold(): h for h in (reader.fieldnames or []) if h}
     mapping = {field: next((headers[a] for a in aliases if a in headers), None)
                for field, aliases in ALIASES.items()}
@@ -16,8 +16,10 @@ def normalize(reader):
         raise ValueError("Expected per-video IDs and at least one recognized analytics metric.")
     for row in reader:
         key = (row.get(mapping["video_id"]) or "").strip()
-        if key.casefold() == "total":
+        is_total = key.casefold() == "total" or (not key and (row.get(mapping["title"]) or "").strip().casefold() == "total")
+        if is_total and not include_totals:
             continue
-        if not key and (row.get(mapping["title"]) or "").strip().casefold() == "total":
-            continue
-        yield {field: row.get(header, "") if header else "" for field, header in mapping.items()}
+        item = {field: row.get(header, "") if header else "" for field, header in mapping.items()}
+        if is_total:
+            item["video_id"] = "Total"
+        yield item
