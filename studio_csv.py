@@ -3,8 +3,8 @@ ALIASES = {
     "video_id": ("video_id", "video id", "content"),
     "title": ("title", "video title"),
     "views": ("views",),
-    "impressions": ("impressions",),
-    "ctr_percent": ("ctr_percent", "impressions click-through rate (%)", "impressions click-through rate"),
+    "impressions": ("impressions", "thumbnail impressions"),
+    "ctr_percent": ("ctr_percent", "impressions click-through rate (%)", "impressions click-through rate", "thumbnail click-through rate (%)", "thumbnail click-through rate"),
     "watch_hours": ("watch_hours", "watch time (hours)"),
 }
 
