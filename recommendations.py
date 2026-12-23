@@ -7,7 +7,7 @@ from analytics import number
 from studio_csv import normalize
 
 def recommend(rows, target_ctr=5.0, min_impressions=1000):
-    if not math.isfinite(target_ctr) or not 0 < target_ctr <= 100 or min_impressions < 1:
+    if not math.isfinite(target_ctr) or not 0 < target_ctr <= 100 or not math.isfinite(min_impressions) or min_impressions < 1:
         raise ValueError("Invalid benchmark or minimum impressions.")
     results = []
     seen = set()
@@ -29,6 +29,7 @@ def recommend(rows, target_ctr=5.0, min_impressions=1000):
                         "impressions": impressions, "ctr_percent": ctr,
                         "benchmark_ctr_percent": target_ctr,
                         "hypothetical_additional_clicks": round(impressions * gap / 100, 2),
+                        "sample_warning": "Low impression volume; CTR may be unstable." if impressions < 1000 else "Higher impression volume; still compare traffic sources and video age.",
                         "action": "Review title and thumbnail; compare traffic sources and video age before testing."})
     return sorted(results, key=lambda r: (-r["hypothetical_additional_clicks"], r["video_id"]))
 
